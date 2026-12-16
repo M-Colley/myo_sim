@@ -6,16 +6,23 @@ on:
   pull_request:
     branches: [main, dev]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version: "3.13"
+          python-version: "3.14"
 
       - name: Install dev dependencies
         run: uv sync --dev
@@ -32,17 +39,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Test the supported floor and the newest Python so compatibility with
-        # the maximum version is always verified.
-        python-version: ["3.10", "3.13"]
-        # Test the minimum supported MuJoCo release (pinned in pyproject.toml)
-        # and the newest release so both floor and upstream breakage are caught.
-        mujoco-version: ["3.4", "latest"]
+        include:
+          - python-version: "3.10"
+            mujoco-version: "3.4"
+          - python-version: "3.13"
+            mujoco-version: "latest-v3"
+          - python-version: "3.14"
+            mujoco-version: "4.1"
+          - python-version: "3.15"
+            mujoco-version: "4.1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "${{ matrix.python-version }}"
 
@@ -55,16 +65,15 @@ jobs:
         run: uv sync --dev
 
       - name: Install MuJoCo under test
-        # The lockfile pins MuJoCo for reproducible local dev; CI overrides it
-        # to test both the minimum supported release and the newest one.
         run: |
-          if [ "${{ matrix.mujoco-version }}" = "latest" ]; then
+          if [ "${{ matrix.mujoco-version }}" = "latest-v3" ]; then
             uv pip install --upgrade "mujoco>=3.4,<4"
+          elif [ "${{ matrix.mujoco-version }}" = "4.1" ]; then
+            uv pip install --upgrade "mujoco>=4.1,<5"
           else
             uv pip install "mujoco==${{ matrix.mujoco-version }}.0"
           fi
 
-      # Keep the matrix override instead of restoring the lockfile's MuJoCo.
       - name: Report versions under test
         run: uv run --no-sync python -c "import sys, mujoco; print('python', sys.version); print('mujoco', mujoco.__version__)"
 
