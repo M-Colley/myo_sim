@@ -11,6 +11,10 @@ from myo_sim.fragments import FragmentRegistry as FragmentRegistry
 if TYPE_CHECKING:
     import mujoco
 
+    from myo_sim.anthropometry import DemographicAnthropometry as DemographicAnthropometry
+    from myo_sim.anthropometry import demographic_body_scales as demographic_body_scales
+    from myo_sim.anthropometry import demographic_strength_factor as demographic_strength_factor
+    from myo_sim.anthropometry import scale_demographic as scale_demographic
     from myo_sim.build.compose import CollisionMode as CollisionMode
     from myo_sim.scaling import ScaleReport as ScaleReport
     from myo_sim.scaling import default_scale_groups as default_scale_groups
@@ -80,6 +84,10 @@ def _composed_models() -> frozenset[str]:
 # Public names of the scaling modules, imported on first use so that ``import myo_sim``
 # stays free of a MuJoCo dependency.
 _LAZY_EXPORTS: dict[str, str] = {
+    "DemographicAnthropometry": "anthropometry",
+    "demographic_body_scales": "anthropometry",
+    "demographic_strength_factor": "anthropometry",
+    "scale_demographic": "anthropometry",
     "ScaleReport": "scaling",
     "default_scale_groups": "scaling",
     "inherited_scales": "scaling",
