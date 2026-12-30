@@ -1583,14 +1583,8 @@ def test_model_digest_is_stable_across_processes() -> None:
     assert result.stdout.splitlines()[-1] == model_digest(mujoco.MjSpec.from_string(GROUND_XML).compile())
 
 
-FEMUR_TIBIA = {
-    "femur_r": segment_factors("y", 1.15, 0.97),
-    "tibia_r": segment_factors("y", 0.92, 1.03),
-    "femur_l": segment_factors("y", 1.05, 1.01),
-    "tibia_l": segment_factors("y", 1.1, 0.96),
-    "pelvis": (1.04, 0.98, 1.06),
-    "calcn_r": segment_factors("x", 1.08, 0.98),
-}
+# These factors send iliacus the long way round its wrap sphere, in the default pose too.
+WIDE_PELVIS = {"pelvis": (1.24, 1.0, 1.2), "femur_r": 0.96, "femur_l": 0.96}
 
 
 @pytest.mark.parametrize(
@@ -1615,13 +1609,23 @@ def test_refit_improves_the_normalised_length_match(scales: dict[str, object], t
 
 @mujoco_3_wrap_rule
 def test_refit_leaves_a_changed_wrap_path_to_the_check() -> None:
-    """glmax3 takes the long way round in most poses here, which a range cannot repair."""
+    """iliacus takes the long way round in many poses here, which a range cannot repair."""
     spec = _myolegs()
     reference = spec.copy().compile()
-    refitted, _ = fit_length_ranges(scale_spec(spec, FEMUR_TIBIA), reference)
+    refitted, _ = fit_length_ranges(scale_spec(spec, WIDE_PELVIS), reference)
     result = check_scaled_model(refitted.compile(), reference)["operating_range"]
     assert not result.passed and result.value > 0.5
-    assert "glmax3_r" in result.detail and "glmax3_l" in result.detail
+    assert "iliacus_r" in result.detail and "iliacus_l" in result.detail
+
+
+@pytest.mark.parametrize("pelvis", [(1.01, 1.0, 1.0), (1.1, 1.0, 1.0), (1.0, 1.0, 1.1), (1.1, 1.0, 1.1), (1.0, 0.9, 1.0)])
+def test_pelvis_factors_keep_the_muscle_paths(pelvis: tuple[float, float, float]) -> None:
+    """No muscle may change the side of its wrap here. With its old side sites, glmax3 did on MuJoCo 3."""
+    spec = _myolegs()
+    reference = spec.copy().compile()
+    checks = check_scaled_model(scale_spec(spec, {"pelvis": pelvis}).compile(), reference)
+    assert checks["moment_arm_signs"].passed, checks["moment_arm_signs"].detail
+    assert checks["operating_range"].value < 0.1, checks["operating_range"].detail
 
 
 def test_refit_leaves_a_similarity_alone_and_the_input_unchanged() -> None:
@@ -1702,14 +1706,13 @@ def test_one_muscle_off_fails_the_operating_range(shift: float, passes: bool) ->
 
 @mujoco_3_wrap_rule
 def test_one_flipped_muscle_fails_the_moment_arm_signs() -> None:
-    """glmax3 flips on two of 944 pairs of the full body under PR #564's factors, which a pooled fraction hides."""
+    """iliacus flips on four of 944 pairs of the full body here, which a pooled fraction hides."""
     spec = _fullbody()
     reference = spec.copy().compile()
-    factors = {"pelvis": (1.03, 0.98, 1.04)}
-    result = check_scaled_model(scale_spec(spec, factors).compile(), reference, n=2, steps=2)["moment_arm_signs"]
+    result = check_scaled_model(scale_spec(spec, WIDE_PELVIS).compile(), reference, n=2, steps=2)["moment_arm_signs"]
     assert not result.passed
-    assert "glmax3_r" in result.detail and "glmax3_l" in result.detail
-    np.testing.assert_allclose(result.value, 2 / 3)  # one of the three joints it crosses with a large arm
+    assert "iliacus_r" in result.detail and "iliacus_l" in result.detail
+    assert result.value == 0.0  # every joint it crosses with a large arm
     good = check_scaled_model(scale_spec(spec, {b: 1.1 for b in _names(spec)}).compile(), reference, n=2, steps=2)
     assert good["moment_arm_signs"].passed and good["moment_arm_signs"].value == 1.0
 
