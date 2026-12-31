@@ -14,6 +14,24 @@ Reference for agents editing the MjSpec composition pipeline in `myo_sim/build/c
 
 All file paths are resolved relative to `MODELS_DIR` (the packaged `myo_sim/models/` directory). The `compiler_meshdir` for child XMLs is always set to `MODELS_DIR` (the repo root of the models tree) so that relative mesh paths inside the XML resolve correctly.
 
+## Editing a composed model
+
+Read the physics timestep from `model.opt.timestep` in seconds. Composition omits the `<option>` element from component asset XML files. For example, `myolegs_assets.xml` specifies 0.001 s. The composed `myolegs`, `myolegs_abdomen` and `myofullbody` models use 0.002 s by default. A task can change the timestep before compilation.
+
+To move attachment sites, call `apply_site_pos_overrides` on the assembled spec. The function takes positions in metres in each site's parent frame. It checks all names before making any changes and raises `KeyError` for an unknown site. Passing `site_pos_overrides` in `build_kwargs` has no effect.
+
+```python
+import myo_sim
+from myo_sim.build.compose import apply_site_pos_overrides
+
+spec = myo_sim.load_spec("myotorso")
+site = "Ps_L1_VB_Ps_L1_VB-P2_r"
+apply_site_pos_overrides(spec, {site: (-0.0238, -0.057, 0.0759)})
+model = spec.compile()
+```
+
+To save a composed spec for reloading, call `myo_sim.build.compose.write_spec_xml(spec, output_path)` with a `pathlib.Path`. Raw `spec.to_xml()` output can contain nested unnamed defaults that MuJoCo rejects with `empty class name`.
+
 ## Generating Compiled XML Files
 
 Run the compose CLI with `--generate` to write compiled XML files for the primary shipped assemblies:

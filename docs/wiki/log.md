@@ -2,6 +2,10 @@
 
 Append-only maintenance log, most recent first.
 
+## 2026-12-31 Composed model timestep, attachment sites and XML export
+Changed: docs/wiki/build-and-composition.md
+Why: [#150](https://github.com/MyoHub/myo_sim/issues/150) asks how to check the timestep, apply site edits and reload a composed model.
+
 ## 2026-12-23 Optional motion-capture marker sets
 Changed: myo_sim/markersets/__init__.py, myo_sim/models/markersets/, tests/test_markersets.py, tests/test_markerset_ik.py, docs/wiki/repository-map.md, docs/wiki/testing-guide.md, CHANGELOG.md
 Why: fitting motion capture needs the common marker sets as model sites. Fitting markers to recorded data belongs in MyoSuite, so only the resulting positions are kept here.
